@@ -151,8 +151,24 @@ def normalize_all(records: Iterable[RawRecord]) -> tuple[list[Trade], list[Anoma
 
 
 def deduplicate(trades: Iterable[Trade]) -> tuple[list[Trade], list[Anomaly]]:
-    """Keep the first trade and flag later copies within the duplicate window.
+    """Keep the first trade and flag later copies within the duplicate window."""
 
-    Implemented in the next commit together with the 1-second duplicate rule.
-    """
-    raise NotImplementedError
+    kept: list[Trade] = []
+    anomalies: list[Anomaly] = []
+
+    for trade in trades:
+        is_duplicate = any(
+            trade.source.broker == other.source.broker
+            and trade.ticker == other.ticker
+            and trade.side == other.side
+            and trade.quantity == other.quantity
+            and trade.price == other.price
+            and abs((trade.executed_at_utc - other.executed_at_utc).total_seconds()) <= 1
+            for other in kept
+        )
+        if is_duplicate:
+            anomalies.append(Anomaly(trade.source, AnomalyReason.DUPLICATE))
+        else:
+            kept.append(trade)
+
+    return kept, anomalies
